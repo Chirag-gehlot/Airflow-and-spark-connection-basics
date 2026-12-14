@@ -1,0 +1,39 @@
+
+FROM python:3.14-slim
+
+ARG SPARK_VERSION=4.1.2
+
+# Install Java 21 and utilities
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        openjdk-21-jre-headless \
+        curl \
+        ca-certificates \
+        bash \
+        procps && \
+    rm -rf /var/lib/apt/lists/*
+
+# Discover JAVA_HOME so this works on ARM64 and AMD64
+RUN ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" /opt/java-home
+
+ENV JAVA_HOME=/opt/java-home
+ENV SPARK_HOME=/opt/spark
+ENV PYSPARK_PYTHON=/usr/local/bin/python3
+ENV PATH="${JAVA_HOME}/bin:${SPARK_HOME}/bin:${PATH}"
+
+# Download Spark 4.1.2
+RUN mkdir -p ${SPARK_HOME} && \
+    curl -fSL \
+    "https://repo.huaweicloud.com/apache/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop3.tgz" \
+    -o /tmp/spark.tgz && \
+    tar -xzf /tmp/spark.tgz \
+    --strip-components=1 \
+    -C ${SPARK_HOME} && \
+    rm /tmp/spark.tgz
+
+# Verify runtime versions
+RUN java -version && \
+    python3 --version && \
+    ${SPARK_HOME}/bin/spark-submit --version
+
+WORKDIR /opt/spark

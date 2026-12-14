@@ -1,0 +1,52 @@
+services:
+  spark-master:
+    image: spark-custom:4.1.2-python3.14
+    container_name: spark-master
+    hostname: spark-master
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command:
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "8081:8080"
+    networks:
+      - airflow
+    restart: unless-stopped
+
+  spark-worker:
+    image: spark-custom:4.1.2-python3.14
+    container_name: spark-worker
+    hostname: spark-worker
+    depends_on:
+      - spark-master
+    entrypoint: ["/opt/spark/bin/spark-class"]
+    command:
+      - org.apache.spark.deploy.worker.Worker
+      - spark://spark-master:7077
+      - --host
+      - spark-worker
+      - --cores
+      - "2"
+      - --memory
+      - 2g
+      - --webui-port
+      - "8081"
+    ports:
+      - "8082:8081"
+    environment:
+      SPARK_WORKER_DIR: /tmp/spark-worker
+      SPARK_LOCAL_DIRS: /tmp/spark-local
+      PYSPARK_PYTHON: /usr/local/bin/python3
+    networks:
+      - airflow
+    restart: unless-stopped
+
+networks:
+  airflow:
+    external: true
+    name: spark-and-airflow_68adb4_airflow
